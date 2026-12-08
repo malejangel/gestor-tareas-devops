@@ -65,6 +65,16 @@ cd gestor-tareas-devops
    docker compose ps
    ```
 
+## Interfaz web
+
+Con los contenedores arriba, abre http://localhost:3000 en el navegador. Desde ahí puedes:
+
+1. Registrar una tarea (se guarda en PostgreSQL con `POST /tareas`).
+2. Consultarla por su id (`GET /tareas/:id`, responde HTTP 200 con el JSON).
+3. Ver la lista de tareas guardadas (`GET /tareas`).
+
+La página la sirve el mismo contenedor `app`, así que el sistema sigue teniendo dos contenedores.
+
 ## Operación de ejemplo
 
 Guarda una tarea y luego la consulta; el resultado consultado debe ser igual a lo guardado.
@@ -86,6 +96,7 @@ También puedes hacerlo a mano:
 ```bash
 curl -X POST http://localhost:3000/tareas -H "Content-Type: application/json" -d "{\"titulo\":\"Entregar proyecto\",\"descripcion\":\"Subir el documento\"}"
 curl http://localhost:3000/tareas/1
+curl http://localhost:3000/tareas
 curl http://localhost:3000/salud
 ```
 

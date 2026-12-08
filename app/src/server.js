@@ -1,13 +1,18 @@
 // API sencilla de un gestor de tareas.
-// Tres rutas:
+// Rutas:
+//   GET  /               -> página web (carpeta public/) para probar la API
 //   GET  /salud          -> responde si la app y la base están vivas
 //   POST /tareas         -> guarda una tarea (titulo, descripcion)
+//   GET  /tareas         -> lista todas las tareas
 //   GET  /tareas/:id     -> consulta una tarea por su id
+const path = require('path');
 const express = require('express');
 const { pool, esperarBaseDeDatos } = require('./db');
 
 const app = express();
 app.use(express.json());
+// La interfaz web la sirve el mismo contenedor de la app: siguen siendo 2 contenedores.
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.get('/salud', async (req, res) => {
   try {
@@ -29,6 +34,13 @@ app.post('/tareas', async (req, res) => {
     [titulo, descripcion]
   );
   res.status(201).json(resultado.rows[0]);
+});
+
+app.get('/tareas', async (req, res) => {
+  const resultado = await pool.query(
+    'SELECT id, titulo, descripcion, completada FROM tareas ORDER BY id DESC'
+  );
+  res.json(resultado.rows);
 });
 
 app.get('/tareas/:id', async (req, res) => {

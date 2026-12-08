@@ -12,6 +12,7 @@ RUN npm ci --omit=dev
 
 COPY src ./src
 COPY scripts ./scripts
+COPY public ./public
 
 # No correr como root dentro del contenedor (buena práctica de seguridad).
 USER node

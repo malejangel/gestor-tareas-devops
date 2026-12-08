@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestor de tareas</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f5f7; color: #1f2933; margin: 0; padding: 32px 16px; }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    .sub { margin: 0 0 24px; color: #52606d; }
+    .estado { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #e4e7eb; }
+    .estado.ok { background: #d5f5e3; color: #1e7b47; }
+    .estado.error { background: #fde2e1; color: #b42318; }
+    section { background: #fff; border: 1px solid #e4e7eb; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 10px 0 4px; }
+    input { width: 100%; padding: 9px 10px; border: 1px solid #cbd2d9; border-radius: 6px; font-size: 15px; }
+    button { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .fila { display: flex; gap: 8px; align-items: flex-end; }
+    .fila > div { flex: 1; }
+    pre { background: #1f2933; color: #e4e7eb; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; min-height: 44px; margin: 12px 0 0; white-space: pre-wrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e4e7eb; }
+    th { color: #52606d; font-weight: 600; }
+    .vacio { color: #7b8794; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gestor de tareas</h1>
+    <p class="sub">Contenedor <strong>app</strong> (Node.js) guardando y consultando en el contenedor <strong>db</strong> (PostgreSQL).
+      Estado: <span id="estado" class="estado">verificando…</span></p>
+
+    <section>
+      <h2>1. Registrar una tarea</h2>
+      <form id="form-crear">
+        <label for="titulo">Título</label>
+        <input id="titulo" required maxlength="100" placeholder="Ej: Estudiar Docker">
+        <label for="descripcion">Descripción</label>
+        <input id="descripcion" required maxlength="255" placeholder="Ej: Repasar redes y volúmenes">
+        <button type="submit">Guardar en la base de datos</button>
+      </form>
+      <pre id="resultado-crear">Aquí aparece la respuesta del POST /tareas</pre>
+    </section>
+
+    <section>
+      <h2>2. Consultar una tarea por id</h2>
+      <form id="form-consultar" class="fila">
+        <div>
+          <label for="id">Id</label>
+          <input id="id" type="number" min="1" required placeholder="Ej: 1">
+        </div>
+        <button type="submit">Consultar</button>
+      </form>
+      <pre id="resultado-consultar">Aquí aparece la respuesta del GET /tareas/:id</pre>
+    </section>
+
+    <section>
+      <h2>3. Tareas guardadas en PostgreSQL</h2>
+      <div id="lista"><p class="vacio">Cargando…</p></div>
+    </section>
+  </main>
+
+  <script>
+    // Muestra una respuesta HTTP con su código y su JSON.
+    function mostrar(elemento, status, datos) {
+      elemento.textContent = 'HTTP ' + status + '\n' + JSON.stringify(datos, null, 2);
+    }
+
+    async function verificarSalud() {
+      const estado = document.getElementById('estado');
+      try {
+        const r = await fetch('/salud');
+        const d = await r.json();
+        estado.textContent = d.estado === 'ok' ? 'base de datos conectada' : 'error';
+        estado.className = 'estado ' + (d.estado === 'ok' ? 'ok' : 'error');
+      } catch (e) {
+        estado.textContent = 'sin conexión';
+        estado.className = 'estado error';
+      }
+    }
+
+    async function cargarLista() {
+      const lista = document.getElementById('lista');
+      const r = await fetch('/tareas');
+      const tareas = await r.json();
+      if (tareas.length === 0) {
+        lista.innerHTML = '<p class="vacio">Todavía no hay tareas.</p>';
+        return;
+      }
+      // textContent en cada celda para no inyectar HTML escrito por el usuario.
+      const tabla = document.createElement('table');
+      tabla.innerHTML = '<thead><tr><th>Id</th><th>Título</th><th>Descripción</th><th>Completada</th></tr></thead>';
+      const cuerpo = document.createElement('tbody');
+      for (const t of tareas) {
+        const fila = document.createElement('tr');
+        for (const valor of [t.id, t.titulo, t.descripcion, t.completada ? 'Sí' : 'No']) {
+          const celda = document.createElement('td');
+          celda.textContent = valor;
+          fila.appendChild(celda);
+        }
+        cuerpo.appendChild(fila);
+      }
+      tabla.appendChild(cuerpo);
+      lista.replaceChildren(tabla);
+    }
+
+    document.getElementById('form-crear').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await fetch('/tareas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          titulo: document.getElementById('titulo').value,
+          descripcion: document.getElementById('descripcion').value,
+        }),
+      });
+      const d = await r.json();
+      mostrar(document.getElementById('resultado-crear'), r.status, d);
+      if (r.ok) {
+        document.getElementById('id').value = d.id;  // deja listo el id para consultarlo
+        e.target.reset();
+        cargarLista();
+      }
+    });
+
+    document.getElementById('form-consultar').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('id').value;
+      const r = await fetch('/tareas/' + encodeURIComponent(id));
+      mostrar(document.getElementById('resultado-consultar'), r.status, await r.json());
+    });
+
+    verificarSalud();
+    cargarLista();
+  </script>
+</body>
+</html>
