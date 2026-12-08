@@ -1,0 +1,47 @@
+# Integración continua en GitHub Actions (servicio en la nube 1).
+# Hace lo mismo que el Jenkinsfile: construye la imagen, levanta los dos
+# contenedores, ejecuta la operación de ejemplo (falla si no coincide) y
+# retira todo al final, pase o falle.
+name: CI GitHub Actions
+
+on:
+  push:            # cada cambio en cualquier rama
+  pull_request:    # cada pull request hacia el repositorio
+  workflow_dispatch:  # botón "Run workflow" para lanzarlo a mano
+
+jobs:
+  construir-y-verificar:
+    runs-on: ubuntu-latest   # máquina Linux en la nube de GitHub (ya trae Docker)
+    timeout-minutes: 15
+
+    env:
+      COMPOSE_PROJECT_NAME: gestor-tareas-ci
+      APP_PORT: "3099"
+      DB_USER: tareas
+      DB_NAME: tareas
+      # La clave NO está aquí: se guarda en GitHub como secreto del repositorio
+      # (Settings > Secrets and variables > Actions > DB_PASSWORD).
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+
+    steps:
+      - name: Obtener codigo
+        uses: actions/checkout@v4
+
+      - name: Construir imagen
+        run: docker compose build
+
+      - name: Levantar contenedores
+        run: |
+          docker compose up -d --wait
+          docker compose ps
+
+      - name: Operacion de ejemplo
+        run: docker compose exec -T app node scripts/operacion-ejemplo.js
+
+      - name: Mostrar registros si algo fallo
+        if: failure()
+        run: docker compose logs --no-color --tail=50
+
+      - name: Retirar contenedores
+        if: always()   # se ejecuta aunque los pasos anteriores fallen
+        run: docker compose down -v --remove-orphans
