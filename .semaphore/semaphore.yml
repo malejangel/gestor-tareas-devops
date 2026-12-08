@@ -6,7 +6,7 @@ name: CI Semaphore
 
 agent:
   machine:
-    type: e1-standard-2      # máquina Linux en la nube de Semaphore
+    type: f1-standard-2      # máquina Linux en la nube de Semaphore
     os_image: ubuntu2204     # imagen Ubuntu que ya trae Docker
 
 execution_time_limit:
