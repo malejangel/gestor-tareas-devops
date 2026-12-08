@@ -1,0 +1,47 @@
+# Integración continua en Semaphore (servicio en la nube 2).
+# Hace lo mismo que el Jenkinsfile y que GitHub Actions: construye, levanta
+# los dos contenedores, ejecuta la operación de ejemplo y retira todo al final.
+version: v1.0
+name: CI Semaphore
+
+agent:
+  machine:
+    type: f1-standard-2      # máquina Linux en la nube de Semaphore
+    os_image: ubuntu2204     # imagen Ubuntu que ya trae Docker
+
+execution_time_limit:
+  minutes: 15
+
+blocks:
+  - name: Construir y verificar
+    task:
+      # La clave NO está aquí: se guarda en Semaphore como secreto llamado
+      # "tareas-db" con la variable de entorno DB_PASSWORD.
+      secrets:
+        - name: tareas-db
+      env_vars:
+        - name: COMPOSE_PROJECT_NAME
+          value: gestor-tareas-ci
+        - name: APP_PORT
+          value: "3099"
+        - name: DB_USER
+          value: tareas
+        - name: DB_NAME
+          value: tareas
+      prologue:
+        commands:
+          - checkout                     # obtener codigo
+      jobs:
+        - name: Operacion de ejemplo
+          commands:
+            - docker compose build                     # construir imagen
+            - docker compose up -d --wait              # levantar contenedores
+            - docker compose ps
+            - docker compose exec -T app node scripts/operacion-ejemplo.js
+      epilogue:
+        on_fail:
+          commands:
+            - docker compose logs --no-color --tail=50
+        always:
+          commands:
+            - docker compose down -v --remove-orphans  # retirar, pase o falle
