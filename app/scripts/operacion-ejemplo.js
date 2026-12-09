@@ -4,6 +4,7 @@
 // 3. Compara lo consultado con lo que se guardó.
 // Si coincide termina con código 0 (éxito). Si no, termina con código 1 (falla).
 // Jenkins usa ese código para decidir si la construcción pasa o falla.
+throw new Error("Fallo controlado de prueba para CI");
 const BASE = process.env.API_URL || 'http://localhost:3000';
 
 const esperado = { titulo: 'Estudiar Docker', descripcion: 'Repasar redes y volumenes', completada: false };
